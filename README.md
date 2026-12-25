@@ -26,7 +26,18 @@ Version 2.0.0 is a Python rewrite of the Windows-only PowerShell app. On Windows
 | `AGENTS.md`, `CLAUDE.md` | Brief for code agents |
 
 ## Quick Start
-No release is published yet, so run it from source (Python 3.9 or later with Tkinter, plus `ffmpeg`):
+Download from the [latest release](https://github.com/ILikeHostingServices/TTS-Studio/releases/latest). All are built and tested by GitHub Actions:
+
+| OS | Download |
+|---|---|
+| Windows | `TTS-Studio-vX.Y.Z-windows-x64-setup.exe` (boto3 included; offers to install FFmpeg) |
+| Debian, Ubuntu | `sudo apt install ./tts-studio_X.Y.Z-1_all.deb` |
+| Fedora | `sudo dnf install ./tts-studio-X.Y.Z-1.noarch.rpm` |
+| Snap | `sudo snap install --dangerous ./tts-studio_X.Y.Z_amd64.snap` |
+
+Homebrew installs from a formula in the ILHS tap, which is not published yet.
+
+To run from source instead (Python 3.9 or later with Tkinter, plus `ffmpeg`):
 
 | OS | Prerequisites |
 |---|---|
@@ -40,17 +51,6 @@ python ttsstudio_gui.pyw
 ```
 
 Use `python3` where `python` is not found. For Polly, install the AWS CLI, or `pip install -r requirements.txt`.
-
-Once a release is published it will carry these, all built and tested by GitHub Actions:
-
-| OS | Download |
-|---|---|
-| Windows | `TTS-Studio-vX.Y.Z-windows-x64-setup.exe` (boto3 included; offers to install FFmpeg) |
-| Debian, Ubuntu | `sudo apt install ./tts-studio_X.Y.Z-1_all.deb` |
-| Fedora | `sudo dnf install ./tts-studio-X.Y.Z-1.noarch.rpm` |
-| Snap | `sudo snap install --dangerous ./tts-studio_X.Y.Z_amd64.snap` |
-
-Homebrew installs from a formula in the ILHS tap, which is not published yet.
 
 ## After Install Configuration
 

@@ -10,8 +10,7 @@ Audit this folder only. Do not add keys, and do not call live provider APIs.
 
 ## Verification Status (2026-12-25)
 - [TESTED] On Linux with Python 3.12, the tests pass under a virtual display, and the window and voice picker were reviewed in screenshots.
-- [TESTED] The staged Linux package layout runs, window included.
-- [ASSUMED] Windows, macOS, and every package build: see the latest GitHub Actions runs.
+- [TESTED] In GitHub Actions (v2.0.0): the tests pass on Windows, Linux, and macOS, and the Windows installer, `.deb`, `.rpm`, snaps, and Homebrew formula each install and run.
 - [ASSUMED] Dialogs the window test replaces: folder and file pickers, key entry, and message boxes. Audio playback is not tested.
 - [ASSUMED] The snap can save keys and read `~/.aws` once its interfaces are connected.
 - [SOURCE] Telnyx: developers.telnyx.com/docs/voice/tts/rest-api and /api-reference/text-to-speech-commands/list-available-voices
