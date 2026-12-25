@@ -101,7 +101,7 @@ Add `--force` to replace existing files. From source, use `python ttsstudio.py` 
 Recordings default to `TTS Studio` in your Documents folder. `TTS_STUDIO_DATA_DIR` overrides the settings folder.
 
 ### Releases
-Set `RELEASE` in `version.py`, merge to `main`, then push the matching tag, such as `v2.0.0`. The release workflow tests, builds every package, and publishes them with `SHA256SUMS.txt`. Downloads are unsigned; see `CODE_SIGNING_POLICY.md`.
+Set `RELEASE` in `version.py`, add the matching tag (such as `v2.0.0`) to `.github/releases/manifest.txt`, and merge to `main`. The release workflow tests, builds every package, creates the tag, and publishes them with `SHA256SUMS.txt`. Pushing the tag yourself also works. Downloads are unsigned; see `CODE_SIGNING_POLICY.md`.
 
 ## Troubleshooting
 - Errors appear on screen and in `tts-studio.log` (**File > Open Log Folder**).
