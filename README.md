@@ -14,6 +14,7 @@ A Windows window app that turns text into PBX-ready mono WAV prompts with Telnyx
 | `tests\Test-TTSStudio.ps1` | Offline tests, no keys or network |
 | `docs\ARCHITECTURE.md` | How it works and why |
 | `.github\workflows\tests.yml` | Runs the tests on Windows for every push |
+| `LICENSE`, `NOTICE` | Apache License 2.0 and copyright notice |
 | `SECURITY.md` | Key handling and data flow |
 | `AGENTS.md`, `CLAUDE.md` | Brief for code agents |
 
@@ -39,3 +40,6 @@ A Windows window app that turns text into PBX-ready mono WAV prompts with Telnyx
 
 ## Test Status
 See `AGENTS.md`. Live Telnyx and Polly calls are untested (no keys yet).
+
+## License
+Copyright 2026 ILHS Software, LLC. Licensed under the Apache License 2.0. See `LICENSE` and `NOTICE`.
