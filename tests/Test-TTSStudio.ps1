@@ -96,3 +96,5 @@ finally {
 }
 if ($script:failed) { Write-Host "$($script:failed) test(s) failed"; exit 1 }
 Write-Host 'All tests passed'
+# The simulated AWS failure leaves a nonzero LASTEXITCODE behind.
+exit 0

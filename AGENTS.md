@@ -14,7 +14,8 @@ Audit this folder only. Do not add keys, and do not call live provider APIs.
 - [ASSUMED] `Get-AwsCli` fallback paths and the v1.0.1 installer version check are not yet run on Windows.
 - [SOURCE] Telnyx endpoint: developers.telnyx.com/docs/voice/tts/rest-api
 - [ASSUMED] The Telnyx body `{text, voice}` returns MP3 bytes for every voice used.
-- [ASSUMED] Windows PowerShell 5.1 behaves the same, including DPAPI and event handling.
+- [TESTED] The offline tests, DPAPI key storage included, pass on Windows PowerShell 5.1 and PowerShell 7 in GitHub Actions (v1.1.2).
+- [ASSUMED] WinForms event handling on Windows PowerShell 5.1. The tests do not open the window.
 
 ## Please Check
 - Windows PowerShell 5.1 compatibility and WinForms event handling
