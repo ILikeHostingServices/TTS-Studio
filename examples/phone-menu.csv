@@ -1,0 +1,4 @@
+Name,Text,Speed
+main-greeting,"Thank you for calling. For sales, press 1. For support, press 2.",
+after-hours,"Our office is closed. Please leave a message after the tone.",
+please-hold,"Please hold while we connect your call.",0.95
