@@ -1,2 +1,6 @@
 TTS Studio
 Copyright 2026 ILHS Software, LLC
+
+theme.py is adapted from ScreenCap Docs
+(https://github.com/ILikeHostingServices/Screencap-Documentation-Tool),
+MIT License, Copyright (c) 2026 ILHS Software, LLC.

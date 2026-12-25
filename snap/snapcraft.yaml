@@ -1,0 +1,82 @@
+# snapcraft.yaml
+# 2026-12-25
+# Version: v1.0.0
+#
+# PURPOSE:
+# Snap package. Strict confinement: the home folder, removable drives, and the
+# network. Python, Tkinter, FFmpeg, and boto3 come inside the snap. Saving API
+# keys needs "snap connect tts-studio:password-manager-service", and Polly
+# needs "snap connect tts-studio:aws-credentials" to read ~/.aws.
+
+name: tts-studio
+title: TTS Studio
+summary: Make phone system recordings from text
+description: |
+  Turns text into mono WAV prompts for phone systems with Telnyx, Amazon Polly, or ElevenLabs, one at a time or a whole phone menu from a CSV file. From ILHS Software, LLC.
+license: Apache-2.0
+source-code: https://github.com/ILikeHostingServices/TTS-Studio
+issues: https://github.com/ILikeHostingServices/TTS-Studio/issues
+icon: assets/icon.png
+adopt-info: app
+base: core24
+grade: stable
+confinement: strict
+platforms:
+  amd64:
+  arm64:
+
+plugs:
+  aws-credentials:
+    interface: personal-files
+    read: [$HOME/.aws]
+
+apps:
+  tts-studio:
+    command: usr/bin/tts-studio-gui
+    desktop: usr/share/applications/io.github.ILikeHostingServices.TtsStudio.desktop
+    common-id: io.github.ILikeHostingServices.TtsStudio
+    extensions: [gnome]
+    plugs: [home, removable-media, network, audio-playback, password-manager-service, aws-credentials]
+    environment: &env
+      PYTHONPATH: $SNAP/usr/lib/python3.12:$SNAP/usr/lib/python3.12/lib-dynload:$SNAP/usr/lib/python3/dist-packages
+      LD_LIBRARY_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/blas:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/lapack:$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/pulseaudio:$LD_LIBRARY_PATH
+      TCL_LIBRARY: $SNAP/usr/share/tcltk/tcl8.6
+      TK_LIBRARY: $SNAP/usr/share/tcltk/tk8.6
+      AWS_SHARED_CREDENTIALS_FILE: $SNAP_REAL_HOME/.aws/credentials
+      AWS_CONFIG_FILE: $SNAP_REAL_HOME/.aws/config
+  cli:
+    command: usr/bin/tts-studio
+    extensions: [gnome]
+    plugs: [home, removable-media, network, password-manager-service, aws-credentials]
+    environment: *env
+
+parts:
+  app:
+    plugin: dump
+    source: .
+    source-type: local
+    override-pull: |
+      craftctl default
+      craftctl set version="$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' version.py)"
+    override-build: |
+      bash packaging/linux/stage.sh "$CRAFT_PART_INSTALL" snap
+      sed -i 's|^Exec=.*|Exec=tts-studio|; s|^Icon=.*|Icon=${SNAP}/usr/share/icons/hicolor/256x256/apps/io.github.ILikeHostingServices.TtsStudio.png|' \
+        "$CRAFT_PART_INSTALL/usr/share/applications/io.github.ILikeHostingServices.TtsStudio.desktop"
+    prime:
+      - usr/bin/tts-studio
+      - usr/bin/tts-studio-gui
+      - usr/share/tts-studio
+      - usr/share/applications
+      - usr/share/icons
+      - usr/share/metainfo
+      - usr/share/doc/tts-studio
+  runtime:
+    plugin: nil
+    stage-packages:
+      - python3
+      - python3-tk
+      - python3-boto3
+      - ffmpeg
+      - libsecret-tools
+      - pulseaudio-utils
+      - xdg-utils

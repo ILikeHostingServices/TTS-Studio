@@ -1,0 +1,32 @@
+# build-macos.yml
+# 2026-12-25
+# Version: v1.0.0
+#
+# PURPOSE:
+# Builds the Homebrew formula from this commit, installs it on a real Mac,
+# and tests it.
+
+name: macOS build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  homebrew:
+    name: Homebrew formula
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write the formula and test it
+        run: |
+          v="$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' version.py)"
+          git archive --format=tar.gz --prefix="TTS-Studio-$v/" -o "$RUNNER_TEMP/source-$v.tar.gz" HEAD
+          python3 packaging/homebrew/make_formula.py --version "$v" --tarball "$RUNNER_TEMP/source-$v.tar.gz" --out "$RUNNER_TEMP/Formula"
+          packaging/homebrew/test_formula.sh "$RUNNER_TEMP/Formula/tts-studio.rb" "$v"

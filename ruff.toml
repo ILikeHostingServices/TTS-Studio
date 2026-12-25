@@ -1,0 +1,12 @@
+# ruff.toml
+# 2026-12-25
+# Version: v1.0.0
+#
+# PURPOSE:
+# The coding standard for the Python code: Ruff's default rules. CI fails on
+# any finding.
+
+extend-exclude = ["build", "dist", "release"]
+
+[lint]
+ignore = ["E701", "E702"]

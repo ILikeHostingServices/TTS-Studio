@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.ILikeHostingServices.TtsStudio</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>TTS Studio</name>
+  <summary>Make phone system recordings from text</summary>
+  <developer id="app.ilhs">
+    <name>ILHS Software, LLC</name>
+  </developer>
+  <description>
+    <p>TTS Studio turns text into mono WAV prompts for phone systems with Telnyx, Amazon Polly, or ElevenLabs, one at a time or a whole phone menu from a CSV file.</p>
+  </description>
+  <launchable type="desktop-id">io.github.ILikeHostingServices.TtsStudio.desktop</launchable>
+  <url type="homepage">https://github.com/ILikeHostingServices/TTS-Studio</url>
+  <url type="bugtracker">https://github.com/ILikeHostingServices/TTS-Studio/issues</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-12-25"/>
+  </releases>
+</component>
