@@ -1,0 +1,25 @@
+# release.yml  v1.0.0  2026-12-25  Publishes the ZIP when a version tag is pushed.
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+  release:
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build ZIP
+        shell: powershell
+        run: ./tools/New-Release.ps1 -Version $env:GITHUB_REF_NAME -OutputFolder dist
+      - name: Publish Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist).FullName --title $env:GITHUB_REF_NAME --generate-notes --verify-tag
