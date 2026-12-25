@@ -8,7 +8,7 @@
     regenerated later.
 
 .NOTES
-    Version: v1.1.1
+    Version: v1.1.2
     Last Edit Date: 2026-12-25
     Requires: ffmpeg. Telnyx needs a key (Set Telnyx Key button or
     TELNYX_API_KEY). Polly needs the AWS CLI.
@@ -20,7 +20,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:AppVersion = 'v1.1.1'
+$script:AppVersion = 'v1.1.2'
 $script:BuildDate = '2026-12-25'
 $script:TelnyxUri = 'https://api.telnyx.com/v2/text-to-speech/speech'
 
@@ -54,6 +54,17 @@ function Invoke-Native {
     }
 }
 
+function Get-PromptName {
+    param([string]$Name)
+    $clean = ($Name.Trim() -replace '\.wav$', '').Trim()
+    # Windows also refuses trailing dots and reserved device names such as CON or COM1.
+    if (-not $clean -or $clean.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0 -or
+        $clean.EndsWith('.') -or $clean -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$') {
+        throw 'Enter a valid file name.'
+    }
+    return $clean
+}
+
 function Get-KeyFile {
     $base = $env:APPDATA
     if (-not $base) { $base = [IO.Path]::GetTempPath() }
@@ -69,11 +80,11 @@ function Save-TelnyxKey {
 }
 
 function Get-TelnyxKey {
-    if ($env:TELNYX_API_KEY) { return $env:TELNYX_API_KEY }
+    if ($env:TELNYX_API_KEY) { return $env:TELNYX_API_KEY.Trim() }
     $file = Get-KeyFile
     if (-not (Test-Path -LiteralPath $file)) { throw 'No Telnyx key. Click Set Telnyx Key, or set TELNYX_API_KEY.' }
     $secure = ConvertTo-SecureString -String (Get-Content -LiteralPath $file -Raw).Trim()
-    (New-Object Net.NetworkCredential('', $secure)).Password
+    (New-Object Net.NetworkCredential('', $secure)).Password.Trim()
 }
 
 function Get-TelnyxAudio {
@@ -84,9 +95,17 @@ function Get-TelnyxAudio {
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     $json = @{ text = $Text; voice = $Voice } | ConvertTo-Json
-    Invoke-WebRequest -Uri $script:TelnyxUri -Method Post -UseBasicParsing -TimeoutSec 60 `
-        -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json; charset=utf-8' `
-        -Body ([Text.Encoding]::UTF8.GetBytes($json)) -OutFile $OutFile
+    # The progress bar slows downloads badly in Windows PowerShell 5.1.
+    $ProgressPreference = 'SilentlyContinue'
+    try {
+        Invoke-WebRequest -Uri $script:TelnyxUri -Method Post -UseBasicParsing -TimeoutSec 60 `
+            -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json; charset=utf-8' `
+            -Body ([Text.Encoding]::UTF8.GetBytes($json)) -OutFile $OutFile
+    }
+    catch {
+        # The response body says what was wrong (bad voice, no balance, and so on).
+        throw "Telnyx request failed: $($_.Exception.Message) $($_.ErrorDetails.Message)".Trim()
+    }
 }
 
 function Get-PollyAudio {
@@ -94,7 +113,10 @@ function Get-PollyAudio {
     $aws = Get-AwsCli
     $textFile = "$OutFile.txt"
     [IO.File]::WriteAllText($textFile, $Text, (New-Object Text.UTF8Encoding($false)))
+    # The AWS CLI reads file:// text in the Windows code page unless told otherwise.
+    $savedEncoding = $env:AWS_CLI_FILE_ENCODING
     try {
+        $env:AWS_CLI_FILE_ENCODING = 'UTF-8'
         $type = 'text'
         if ($Text.TrimStart().StartsWith('<speak')) { $type = 'ssml' }
         $arguments = @('polly', 'synthesize-speech', '--engine', $Engine, '--voice-id', $Voice,
@@ -104,7 +126,10 @@ function Get-PollyAudio {
         $arguments += $OutFile
         Invoke-Native $aws $arguments
     }
-    finally { Remove-Item -LiteralPath $textFile -ErrorAction SilentlyContinue }
+    finally {
+        $env:AWS_CLI_FILE_ENCODING = $savedEncoding
+        Remove-Item -LiteralPath $textFile -ErrorAction SilentlyContinue
+    }
 }
 
 function New-Prompt {
@@ -113,7 +138,7 @@ function New-Prompt {
         [string]$Name, [string]$Text, [string]$Voice, [string]$Engine, [string]$Region,
         [string]$OutputFolder, [int]$SampleRate = 8000
     )
-    if (-not $Name -or $Name.IndexOfAny([IO.Path]::GetInvalidFileNameChars()) -ge 0) { throw 'Enter a valid file name.' }
+    $Name = Get-PromptName $Name
     if (-not $Text.Trim()) { throw 'Enter some text.' }
     if (-not $Voice) { throw 'Enter a voice.' }
     if (-not (Test-Path -LiteralPath $OutputFolder -PathType Container)) { throw 'Choose an output folder that exists.' }
@@ -242,8 +267,10 @@ $btnBrowse.Add_Click({
 
 $btnGenerate.Add_Click({
     try {
-        $target = Join-Path $txtFolder.Text "$($txtName.Text).wav"
-        if ($txtFolder.Text -and (Test-Path -LiteralPath $target)) {
+        $txtName.Text = Get-PromptName $txtName.Text
+        $target = $null
+        if ($txtFolder.Text) { $target = Join-Path $txtFolder.Text "$($txtName.Text).wav" }
+        if ($target -and (Test-Path -LiteralPath $target)) {
             $answer = [Windows.Forms.MessageBox]::Show("Replace $target and its prompt file?", 'TTS Studio', 'YesNo', 'Warning')
             if ($answer -ne 'Yes') { return }
         }
@@ -300,10 +327,16 @@ $btnLoad.Add_Click({
 })
 
 $form.Add_FormClosing({
-    $voices[$script:lastProvider] = $txtVoice.Text
-    [ordered]@{ Provider = $cmbProvider.SelectedItem; TelnyxVoice = $voices.Telnyx; PollyVoice = $voices.Polly
-        Engine = $cmbEngine.SelectedItem; Region = $txtRegion.Text; SampleRate = $cmbRate.SelectedItem
-        OutputFolder = $txtFolder.Text } | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding UTF8
+    try {
+        $voices[$script:lastProvider] = $txtVoice.Text
+        [ordered]@{ Provider = $cmbProvider.SelectedItem; TelnyxVoice = $voices.Telnyx; PollyVoice = $voices.Polly
+            Engine = $cmbEngine.SelectedItem; Region = $txtRegion.Text; SampleRate = $cmbRate.SelectedItem
+            OutputFolder = $txtFolder.Text } | ConvertTo-Json | Set-Content -LiteralPath $settingsFile -Encoding UTF8
+    }
+    catch {
+        Add-Content $logFile "$(Get-Date -Format 'yyyy-MM-dd HH:mm') Settings not saved: $($_.Exception.Message)"
+        [void][Windows.Forms.MessageBox]::Show("Settings were not saved: $($_.Exception.Message)", 'TTS Studio')
+    }
 })
 
 [void]$form.ShowDialog()

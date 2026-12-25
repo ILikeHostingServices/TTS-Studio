@@ -7,7 +7,7 @@
     keys or network are used. Requires ffmpeg. Exits 1 on any failure.
 
 .NOTES
-    Version: v1.0.0
+    Version: v1.1.0
     Last Edit Date: 2026-12-25
 #>
 $ErrorActionPreference = 'Stop'
@@ -20,13 +20,18 @@ $savedAppData = $env:APPDATA
 $env:APPDATA = $out
 $script:failed = 0
 $script:awsFails = $false
+$script:telnyxFails = $false
 
 function Invoke-WebRequest {
     param($Uri, $Method, [switch]$UseBasicParsing, $TimeoutSec, $Headers, $ContentType, $Body, $OutFile)
+    if ($script:telnyxFails) { throw 'Unauthorized' }
     & ffmpeg -nostdin -loglevel error -y -f lavfi -i 'sine=duration=1' -f mp3 $OutFile
 }
 function aws {
     if ($script:awsFails) { $global:LASTEXITCODE = 255; return 'denied' }
+    $textArg = $args | Where-Object { "$_" -like 'file://*' }
+    $script:awsText = [IO.File]::ReadAllText(($textArg -replace '^file://', ''), [Text.Encoding]::UTF8)
+    $script:awsEncoding = $env:AWS_CLI_FILE_ENCODING
     [IO.File]::WriteAllBytes($args[-1], (New-Object byte[] 32000))
     $global:LASTEXITCODE = 0
 }
@@ -45,6 +50,25 @@ try {
     Assert-That 'Polly WAV is 16000 Hz' ((Get-Rate $p) -eq 16000)
     Assert-That 'Prompt file written' (Test-Path (Join-Path $out 'p.prompt.json'))
 
+    $accented = 'Caf' + [char]0x00E9 + ' ' + [char]0x2019
+    $savedEncoding = $env:AWS_CLI_FILE_ENCODING
+    $null = New-Prompt -Provider Polly -Name u -Text $accented -Voice Matthew -Engine neural -OutputFolder $out
+    Assert-That 'Polly text file is UTF-8' ($script:awsText -ceq $accented)
+    Assert-That 'AWS CLI told to read UTF-8' ($script:awsEncoding -eq 'UTF-8')
+    Assert-That 'Encoding variable restored' ($env:AWS_CLI_FILE_ENCODING -eq $savedEncoding)
+
+    $w = New-Prompt -Provider Telnyx -Name 'greet.wav' -Text hi -Voice v -OutputFolder $out
+    Assert-That 'Typed .wav is not doubled' ((Split-Path -Leaf $w) -eq 'greet.wav')
+    foreach ($bad in 'CON', 'com1.backup', 'trailing.') {
+        $err = Get-Failure { Get-PromptName $bad }
+        Assert-That "Windows-unsafe name '$bad' rejected" ($err -match 'valid file name')
+    }
+
+    $script:telnyxFails = $true
+    $err = Get-Failure { New-Prompt -Provider Telnyx -Name y -Text hi -Voice v -OutputFolder $out }
+    Assert-That 'Telnyx error is reported' ($err -match 'Telnyx request failed: Unauthorized')
+    $script:telnyxFails = $false
+
     $script:awsFails = $true
     $before = (Get-Item $p).Length
     $err = Get-Failure { New-Prompt -Provider Polly -Name p -Text hi -Voice M -Engine neural -OutputFolder $out }
@@ -57,6 +81,9 @@ try {
 
     Save-TelnyxKey -Key (ConvertTo-SecureString 'stored-test-value' -AsPlainText -Force)
     Assert-That 'Saved key reads back' ((Get-TelnyxKey) -eq 'stored-test-value')
+    $env:TELNYX_API_KEY = " padded `n"
+    Assert-That 'Key whitespace is trimmed' ((Get-TelnyxKey) -ceq 'padded')
+    $env:TELNYX_API_KEY = ''
     Assert-That 'Key file is not plaintext' ((Get-Content (Get-KeyFile) -Raw) -notmatch 'stored-test-value')
 
     $err = Get-Failure { New-Prompt -Provider Polly -Name 'a/b' -Text hi -Voice M -Engine neural -OutputFolder $out }

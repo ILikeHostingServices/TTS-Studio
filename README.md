@@ -1,4 +1,4 @@
-README.md v1.1.1 (Last Rev: 2026-12-25)
+README.md v1.1.2 (Last Rev: 2026-12-25)
 
 # TTS Studio
 
@@ -13,6 +13,7 @@ A Windows window app that turns text into PBX-ready mono WAV prompts with Telnyx
 | `Install-AWSCLI.cmd` | Installs the AWS CLI with `winget` (Polly only) |
 | `tests\Test-TTSStudio.ps1` | Offline tests, no keys or network |
 | `docs\ARCHITECTURE.md` | How it works and why |
+| `.github\workflows\tests.yml` | Runs the tests on Windows for every push |
 | `SECURITY.md` | Key handling and data flow |
 | `AGENTS.md`, `CLAUDE.md` | Brief for code agents |
 
@@ -32,6 +33,7 @@ A Windows window app that turns text into PBX-ready mono WAV prompts with Telnyx
 - "running scripts is disabled" or "not digitally signed": review the script, then check `Get-ExecutionPolicy -List`. Downloaded or network-share copies may be blocked; `Unblock-File` or a local folder fixes that.
 - `ffmpeg` not found after installing: sign out and back in.
 - The AWS CLI may install per user (`%LOCALAPPDATA%\Programs\Amazon\AWSCLIV2`) or per machine (`%ProgramFiles%\Amazon\AWSCLIV2`). The app checks `PATH`, then both.
+- "Telnyx request failed": the rest of the message is Telnyx's own reason.
 - `aws` not recognized in a terminal: open a new terminal window.
 - Tests: `powershell.exe -ExecutionPolicy RemoteSigned -File .\tests\Test-TTSStudio.ps1`
 
