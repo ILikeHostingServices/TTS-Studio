@@ -19,7 +19,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-. (Join-Path $root 'TTS-Studio.ps1') -NoGui
+. (Join-Path $root 'src\Core.ps1')
 if ($Version -ne $script:AppVersion) { throw "Asked for $Version but the app is $($script:AppVersion)." }
 
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('tts-release-' + [guid]::NewGuid())
