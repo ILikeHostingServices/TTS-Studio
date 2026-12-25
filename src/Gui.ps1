@@ -41,7 +41,7 @@ function Add-Control {
 function Set-Busy {
     param([bool]$Busy)
     foreach ($name in 'Generate', 'Batch', 'Voices', 'Load', 'Key') { $script:ui[$name].Enabled = -not $Busy }
-    $script:ui.Cancel.Enabled = $Busy
+    $script:ui.Cancel.Enabled = $Busy -and $null -ne $script:jobState
     if (-not $Busy) { $script:ui.Key.Enabled = [bool]$script:Providers[[string]$script:ui.Provider.SelectedItem].KeyService }
 }
 
