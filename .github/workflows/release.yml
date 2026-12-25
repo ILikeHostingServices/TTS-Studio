@@ -1,25 +1,56 @@
-# release.yml  v1.0.0  2026-12-25  Publishes the ZIP when a version tag is pushed.
+# release.yml
+# 2026-12-25
+# Version: v2.0.0
+#
+# PURPOSE:
+# When a version tag is pushed: test, build every package, and publish the
+# GitHub release with SHA256SUMS.txt.
+
 name: Release
 on:
   push:
     tags: ['v*.*.*']
+
 permissions:
   contents: read
+
 jobs:
-  test:
-    uses: ./.github/workflows/tests.yml
-  release:
-    needs: test
-    runs-on: windows-latest
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag must match version.py
+        run: |
+          v="$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' version.py)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::version.py says $v"; exit 1; }
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+  windows:
+    needs: version
+    uses: ./.github/workflows/build-windows.yml
+  linux:
+    needs: version
+    uses: ./.github/workflows/build-linux.yml
+  macos:
+    needs: version
+    uses: ./.github/workflows/build-macos.yml
+  publish:
+    needs: [tests, windows, linux, macos]
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - name: Build ZIP
-        shell: powershell
-        run: ./tools/New-Release.ps1 -Version $env:GITHUB_REF_NAME -OutputFolder dist
-      - name: Publish Release
-        shell: pwsh
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-*
+          path: release
+          merge-multiple: true
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist).FullName --title $env:GITHUB_REF_NAME --generate-notes --verify-tag
+        run: |
+          (cd release && sha256sum -- * > ../SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" release/* SHA256SUMS.txt \
+            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag

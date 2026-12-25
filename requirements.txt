@@ -1,0 +1,2 @@
+# Optional: Polly without the AWS CLI. Everything else is the standard library.
+boto3>=1.34

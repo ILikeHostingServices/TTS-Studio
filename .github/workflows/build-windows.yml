@@ -1,0 +1,64 @@
+# build-windows.yml
+# 2026-12-25
+# Version: v1.0.0
+#
+# PURPOSE:
+# Builds the Windows app and installer, installs it silently, checks both
+# programs, and uninstalls.
+
+name: Windows build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build the app
+        run: |
+          python -m pip install --quiet "pyinstaller>=6.10,<7" -r requirements.txt
+          python -m PyInstaller packaging/tts-studio.spec --noconfirm --clean
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path version.py -Pattern '^RELEASE = "(.+)"').Matches.Groups[1].Value
+          "VERSION=$version" >> $env:GITHUB_ENV
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          & $iscc "/DAppVersion=$version" packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install, test, and uninstall
+        shell: pwsh
+        env:
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: |
+          $setup = "release\TTS-Studio-v$env:VERSION-windows-x64-setup.exe"
+          Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', '/TASKS=""' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\ILHS\TTS-Studio"
+          $out = & "$app\tts-studio.exe" --version
+          if ($out -ne "TTS Studio v$env:VERSION") { throw "Unexpected version: $out" }
+          # No credentials here, so this proves boto3 and its data files are inside
+          $polly = & "$app\tts-studio.exe" --voices --provider Polly --region us-east-1 2>&1 | Out-String
+          if ($polly -notmatch 'credentials') { throw "Bundled boto3 did not run: $polly" }
+          $gui = Start-Process "$app\TTS Studio.exe" -ArgumentList '--smoke-test' -PassThru
+          if (-not $gui.WaitForExit(120000)) { $gui.Kill(); throw 'The window did not close' }
+          if ($gui.ExitCode -ne 0) { throw "The window program exited $($gui.ExitCode)" }
+          Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          exit 0
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-windows
+          path: release/

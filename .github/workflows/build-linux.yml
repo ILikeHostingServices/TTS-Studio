@@ -1,0 +1,101 @@
+# build-linux.yml
+# 2026-12-25
+# Version: v1.0.0
+#
+# PURPOSE:
+# Builds the .deb, .rpm, and snap packages and tests each by installing it.
+
+name: Linux build
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: Build .deb and .rpm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          cache: false
+      - name: Check the desktop entry and software center details
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq desktop-file-utils appstream >/dev/null
+          desktop-file-validate packaging/linux/*.desktop
+          appstreamcli validate --no-net --explain packaging/linux/*.metainfo.xml
+      - name: Build the packages
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          python3 packaging/linux/build_packages.py --out release --nfpm "$(go env GOPATH)/bin/nfpm"
+          ls -l release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux
+          path: release/
+
+  test:
+    name: Test on ${{ matrix.name }}
+    needs: packages
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Ubuntu 24.04, image: "ubuntu:24.04", family: deb }
+          - { name: Debian 12, image: "debian:12", family: deb }
+          - { name: Fedora, image: "fedora:latest", family: fedora }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: src
+      - uses: actions/download-artifact@v8
+        with:
+          name: package-linux
+          path: pkg
+      - name: Install, test, and uninstall the package
+        shell: bash
+        run: |
+          version="$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' src/version.py)"
+          bash src/packaging/linux/test_package.sh "${{ matrix.family }}" "$version" pkg
+
+  snap:
+    name: Build the snap (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: snapcore/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79  # v1
+        id: build
+      - name: Install and test the snap
+        run: |
+          set -euxo pipefail
+          sudo snap install --dangerous "${{ steps.build.outputs.snap }}"
+          version="$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' version.py)"
+          tts-studio.cli --version | grep "v$version"
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb >/dev/null
+          Xvfb :99 -screen 0 1400x900x24 >/dev/null 2>&1 &
+          sleep 3
+          title="$(DISPLAY=:99 timeout 120 tts-studio --smoke-test)"
+          [ "$title" = "TTS Studio v$version" ]
+          sudo snap remove tts-studio
+          mkdir -p release
+          cp "${{ steps.build.outputs.snap }}" "release/tts-studio_${version}_${{ matrix.arch }}.snap"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-snap-${{ matrix.arch }}
+          path: release/

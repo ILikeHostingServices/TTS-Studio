@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TTS Studio
+GenericName=Text to Speech Prompt Maker
+Comment=Make phone system recordings from text
+Exec=tts-studio-gui
+Icon=io.github.ILikeHostingServices.TtsStudio
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=tts;speech;ivr;pbx;prompt;recording;
+StartupWMClass=TtsStudio
