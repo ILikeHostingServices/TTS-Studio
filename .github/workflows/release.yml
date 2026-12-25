@@ -1,56 +1,106 @@
 # release.yml
 # 2026-12-25
-# Version: v2.0.0
+# Version: v2.1.0
 #
 # PURPOSE:
-# When a version tag is pushed: test, build every package, and publish the
-# GitHub release with SHA256SUMS.txt.
+# Releases the version in version.py: test, build every package, then publish
+# the GitHub release with SHA256SUMS.txt. It runs when a matching version tag
+# is pushed, or when main gets a change to .github/releases/manifest.txt that
+# lists a version with no release yet. In that case the tag is created here,
+# and only after everything has passed. Existing tags and releases are never
+# changed.
 
 name: Release
 on:
   push:
     tags: ['v*.*.*']
+    branches: [main]
+    paths: ['.github/releases/manifest.txt']   # not applied to tag pushes
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   version:
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.check.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      - name: The tag must match version.py
+        with:
+          fetch-depth: 0
+      - name: Decide what to release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          v="$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' version.py)"
-          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::version.py says $v"; exit 1; }
+          set -euo pipefail
+          tag="v$(sed -n 's/^RELEASE = "\(.*\)"/\1/p' version.py)"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "$tag" = "$GITHUB_REF_NAME" ] || { echo "::error::version.py says $tag"; exit 1; }
+          else
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases come from main"; exit 1; }
+            if ! grep -qxF "$tag" .github/releases/manifest.txt; then
+              echo "$tag is not in the manifest; nothing to release."; exit 0
+            fi
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag is already released."; exit 0
+            fi
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null &&
+               [ "$(git rev-list -n 1 "$tag")" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $tag already points at another commit"; exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
   tests:
     needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/ci.yml
   windows:
     needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/build-windows.yml
   linux:
     needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/build-linux.yml
   macos:
     needs: version
+    if: needs.version.outputs.tag != ''
     uses: ./.github/workflows/build-macos.yml
   publish:
-    needs: [tests, windows, linux, macos]
+    needs: [version, tests, windows, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           pattern: package-*
           path: release
           merge-multiple: true
+      - name: Create the tag if it does not exist
+        run: |
+          if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                tag -a "$TAG" -m "TTS Studio $TAG" "$GITHUB_SHA"
+            git push origin "refs/tags/$TAG"
+          fi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           (cd release && sha256sum -- * > ../SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" release/* SHA256SUMS.txt \
-            --title "$GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release create "$TAG" release/* SHA256SUMS.txt \
+            --title "$TAG" --generate-notes --verify-tag

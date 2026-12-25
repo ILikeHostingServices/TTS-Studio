@@ -1,0 +1,3 @@
+# Versions to release, one tag per line. Adding one and merging to main
+# releases it, if it matches RELEASE in version.py.
+v2.0.0
