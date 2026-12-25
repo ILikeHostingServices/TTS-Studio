@@ -10,7 +10,7 @@ name: macOS build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, claude/admiring-allen-he3fe9]
   workflow_call:
   workflow_dispatch:
 
