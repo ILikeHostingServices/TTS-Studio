@@ -6,13 +6,13 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v4
       - run: choco install ffmpeg --yes --no-progress
-      - name: Run Offline Tests
-        shell: ${{ matrix.shell }}
+      - name: Test on Windows PowerShell 5.1
+        shell: powershell
+        run: ./tests/Test-TTSStudio.ps1
+      - name: Test on PowerShell 7
+        if: success() || failure()
+        shell: pwsh
         run: ./tests/Test-TTSStudio.ps1
